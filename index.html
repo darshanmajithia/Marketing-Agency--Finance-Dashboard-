@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agency Project P&L Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue:    #1A56DB;
+    --green:   #0D9E6A;
+    --amber:   #D97706;
+    --red:     #DC2626;
+    --purple:  #7C3AED;
+    --navy:    #0F2044;
+    --bg:      #F7F9FC;
+    --surface: #FFFFFF;
+    --border:  #E2E8F0;
+    --text:    #1E293B;
+    --muted:   #64748B;
+    --sidebar-w: 220px;
+    --topbar-h:  56px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: var(--sidebar-w); background: var(--navy); display: flex; flex-direction: column;
+    flex-shrink: 0; padding: 0; overflow: hidden;
+  }
+  .sidebar-brand {
+    padding: 20px 18px 16px; border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+  .brand-label { font-size: 10px; letter-spacing: 2px; color: rgba(255,255,255,.4); text-transform: uppercase; margin-bottom: 4px; }
+  .brand-title { font-size: 14px; font-weight: 600; color: #fff; line-height: 1.3; }
+  .sidebar-nav { padding: 12px 0; flex: 1; }
+  .nav-section { font-size: 10px; letter-spacing: 1.5px; color: rgba(255,255,255,.3); text-transform: uppercase; padding: 10px 18px 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 18px;
+    cursor: pointer; color: rgba(255,255,255,.6); font-size: 13px; font-weight: 400;
+    border-left: 3px solid transparent; transition: all .15s;
+  }
+  .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .nav-item.active { background: rgba(26,86,219,.25); color: #fff; border-left-color: var(--blue); font-weight: 500; }
+  .nav-item .dot {
+    width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  }
+  .sidebar-footer { padding: 14px 18px; border-top: 1px solid rgba(255,255,255,.08); }
+  .footer-name { font-size: 12px; font-weight: 500; color: rgba(255,255,255,.8); }
+  .footer-role { font-size: 11px; color: rgba(255,255,255,.4); }
+
+  /* ── Main ── */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ── Topbar ── */
+  .topbar {
+    height: var(--topbar-h); background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+    flex-shrink: 0;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .page-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .topbar-tabs { display: flex; gap: 2px; background: var(--bg); border-radius: 8px; padding: 3px; }
+  .tab-btn {
+    padding: 5px 14px; border-radius: 6px; border: none; background: none; cursor: pointer;
+    font-size: 12px; font-weight: 500; color: var(--muted); font-family: inherit; transition: all .15s;
+  }
+  .tab-btn.active { background: var(--surface); color: var(--blue); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .period-badge {
+    font-size: 12px; font-weight: 500; background: #EFF6FF; color: var(--blue);
+    border: 1px solid #BFDBFE; border-radius: 20px; padding: 4px 12px;
+  }
+  .refresh-btn {
+    width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  /* ── Content ── */
+  .content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+  /* ── KPI Cards ── */
+  .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; position: relative; overflow: hidden;
+  }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 10px 10px 0 0; }
+  .kpi-card.c-blue::before   { background: var(--blue); }
+  .kpi-card.c-green::before  { background: var(--green); }
+  .kpi-card.c-amber::before  { background: var(--amber); }
+  .kpi-card.c-red::before    { background: var(--red); }
+  .kpi-card.c-purple::before { background: var(--purple); }
+  .kpi-label { font-size: 11px; color: var(--muted); font-weight: 500; letter-spacing: .3px; margin-bottom: 6px; text-transform: uppercase; }
+  .kpi-value { font-size: 22px; font-weight: 600; font-family: 'DM Mono', monospace; color: var(--text); letter-spacing: -1px; }
+  .kpi-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; margin-top: 5px; padding: 2px 7px; border-radius: 20px; }
+  .kpi-delta.up   { background: #DCFCE7; color: #16A34A; }
+  .kpi-delta.down { background: #FEE2E2; color: #DC2626; }
+  .kpi-delta.flat { background: #F1F5F9; color: var(--muted); }
+
+  /* ── Alert Strip ── */
+  .alert-strip { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 16px; }
+  .alert-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 16px; display: flex; align-items: center; gap: 12px;
+  }
+  .alert-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .alert-info .alert-icon  { background: #EFF6FF; }
+  .alert-warn .alert-icon  { background: #FFFBEB; }
+  .alert-danger .alert-icon { background: #FEF2F2; }
+  .alert-title { font-size: 12px; font-weight: 600; color: var(--text); }
+  .alert-sub   { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Charts row ── */
+  .charts-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  }
+  .panel-header {
+    padding: 14px 18px 10px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .panel-body { padding: 14px 18px; }
+
+  /* ── Legend ── */
+  .chart-legend { display: flex; gap: 16px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  /* ── Table ── */
+  .table-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { background: #F8FAFC; }
+  th { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  td { font-size: 12.5px; padding: 11px 14px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #FAFBFD; }
+  .proj-name { font-weight: 600; color: var(--text); font-size: 13px; }
+  .proj-client { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .mono { font-family: 'DM Mono', monospace; font-size: 12px; }
+  .status-badge {
+    display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 500;
+  }
+  .s-active   { background: #DCFCE7; color: #15803D; }
+  .s-billing  { background: #DBEAFE; color: #1D4ED8; }
+  .s-closed   { background: #F1F5F9; color: #475569; }
+  .s-overrun  { background: #FEE2E2; color: #B91C1C; }
+  .progress-wrap { display: flex; align-items: center; gap: 8px; }
+  .progress-bar { flex: 1; height: 5px; background: #E2E8F0; border-radius: 3px; overflow: hidden; min-width: 60px; }
+  .progress-fill { height: 100%; border-radius: 3px; }
+  .progress-text { font-size: 11px; font-family: 'DM Mono'; color: var(--muted); min-width: 28px; }
+  .margin-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-family: 'DM Mono'; font-weight: 500;
+  }
+  .m-good { background: #DCFCE7; color: #15803D; }
+  .m-ok   { background: #FEF9C3; color: #92400E; }
+  .m-bad  { background: #FEE2E2; color: #B91C1C; }
+
+  /* ── Donut legend ── */
+  .donut-wrap { display: flex; align-items: center; gap: 18px; }
+  .donut-legend { display: flex; flex-direction: column; gap: 8px; }
+  .dl-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .dl-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .dl-label { color: var(--muted); }
+  .dl-val { font-family: 'DM Mono'; font-weight: 500; color: var(--text); margin-left: auto; padding-left: 12px; }
+
+  ::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 10px; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-label">Finance Suite</div>
+    <div class="brand-title">Agency P&L<br>Tracker</div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">Overview</div>
+    <div class="nav-item active"><span class="dot" style="background:var(--blue)"></span>Project P&L</div>
+    <div class="nav-item"><span class="dot" style="background:var(--green)"></span>Cash Flow</div>
+    <div class="nav-item"><span class="dot" style="background:var(--amber)"></span>Client Billing</div>
+    <div class="nav-section">Operations</div>
+    <div class="nav-item"><span class="dot" style="background:var(--purple)"></span>Supplier Costs</div>
+    <div class="nav-item"><span class="dot" style="background:var(--red)"></span>WIP Balances</div>
+    <div class="nav-item"><span class="dot" style="background:#0EA5E9"></span>Revenue Tracker</div>
+    <div class="nav-section">Reports</div>
+    <div class="nav-item"><span class="dot" style="background:#94A3B8"></span>Monthly Report</div>
+    <div class="nav-item"><span class="dot" style="background:#94A3B8"></span>Variance Analysis</div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="footer-name">CA Darshan Majithia</div>
+    <div class="footer-role">Finance Business Partner</div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="page-title">Project P&L Dashboard</div>
+    </div>
+    <div class="topbar-tabs">
+      <button class="tab-btn" onclick="setTab(this,'wtd')">WTD</button>
+      <button class="tab-btn" onclick="setTab(this,'mtd')">MTD</button>
+      <button class="tab-btn active" onclick="setTab(this,'qtd')">QTD</button>
+      <button class="tab-btn" onclick="setTab(this,'ytd')">YTD</button>
+    </div>
+    <div class="topbar-right">
+      <span class="period-badge">Q1 2025 · Jan – Mar</span>
+      <button class="refresh-btn" onclick="animateRefresh(this)">⟳</button>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- KPI ROW -->
+    <div class="kpi-row">
+      <div class="kpi-card c-blue">
+        <div class="kpi-label">Total Revenue</div>
+        <div class="kpi-value" id="kv-rev">AED 4.2M</div>
+        <div class="kpi-delta up" id="kd-rev">▲ 12%</div>
+      </div>
+      <div class="kpi-card c-green">
+        <div class="kpi-label">Gross Margin</div>
+        <div class="kpi-value" id="kv-gm">38.4%</div>
+        <div class="kpi-delta up" id="kd-gm">▲ 3.1pp</div>
+      </div>
+      <div class="kpi-card c-amber">
+        <div class="kpi-label">Active Projects</div>
+        <div class="kpi-value" id="kv-ap">14</div>
+        <div class="kpi-delta flat" id="kd-ap">— 0</div>
+      </div>
+      <div class="kpi-card c-red">
+        <div class="kpi-label">Cost Overruns</div>
+        <div class="kpi-value" id="kv-co">AED 186K</div>
+        <div class="kpi-delta down" id="kd-co">▼ −22K</div>
+      </div>
+      <div class="kpi-card c-purple">
+        <div class="kpi-label">WIP Balance</div>
+        <div class="kpi-value" id="kv-wip">AED 620K</div>
+        <div class="kpi-delta down" id="kd-wip">▲ 45K</div>
+      </div>
+    </div>
+
+    <!-- ALERT STRIP -->
+    <div class="alert-strip">
+      <div class="alert-card alert-danger">
+        <div class="alert-icon">🚨</div>
+        <div>
+          <div class="alert-title">2 Projects Over Budget</div>
+          <div class="alert-sub">Etisalat Campaign +18% · ADNOC Activation +9%</div>
+        </div>
+      </div>
+      <div class="alert-card alert-warn">
+        <div class="alert-icon">⏳</div>
+        <div>
+          <div class="alert-title">3 Invoices Pending &gt;30 Days</div>
+          <div class="alert-sub">AED 312K outstanding · Follow-up required</div>
+        </div>
+      </div>
+      <div class="alert-card alert-info">
+        <div class="alert-icon">📋</div>
+        <div>
+          <div class="alert-title">4 Projects Billing Ready</div>
+          <div class="alert-sub">Milestone completion confirmed · AED 780K to invoice</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW -->
+    <div class="charts-row">
+      <!-- Bar Chart -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Revenue vs Cost by Project</div>
+          <div class="chart-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Revenue</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div>Cost</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Margin</div>
+          </div>
+        </div>
+        <div class="panel-body" style="height:220px">
+          <canvas id="barChart"></canvas>
+        </div>
+      </div>
+      <!-- Donut -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Cost Category Breakdown</div>
+        </div>
+        <div class="panel-body">
+          <div class="donut-wrap">
+            <div style="width:130px;height:130px;flex-shrink:0"><canvas id="donutChart"></canvas></div>
+            <div class="donut-legend">
+              <div class="dl-item"><div class="dl-dot" style="background:#1A56DB"></div><span class="dl-label">Production</span><span class="dl-val">42%</span></div>
+              <div class="dl-item"><div class="dl-dot" style="background:#0D9E6A"></div><span class="dl-label">Freelancers</span><span class="dl-val">24%</span></div>
+              <div class="dl-item"><div class="dl-dot" style="background:#D97706"></div><span class="dl-label">Media Buy</span><span class="dl-val">18%</span></div>
+              <div class="dl-item"><div class="dl-dot" style="background:#7C3AED"></div><span class="dl-label">Venue & Ops</span><span class="dl-val">10%</span></div>
+              <div class="dl-item"><div class="dl-dot" style="background:#94A3B8"></div><span class="dl-label">Other</span><span class="dl-val">6%</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROJECT TABLE -->
+    <div class="table-panel">
+      <div class="panel-header">
+        <div class="panel-title">Project P&L Detail</div>
+        <div style="display:flex;gap:8px">
+          <select id="statusFilter" onchange="filterTable()" style="font-size:12px;padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-family:inherit;cursor:pointer">
+            <option value="all">All Status</option>
+            <option value="Active">Active</option>
+            <option value="Billing">Billing Ready</option>
+            <option value="Overrun">Over Budget</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </div>
+      </div>
+      <table id="projTable">
+        <thead>
+          <tr>
+            <th>Project / Client</th>
+            <th>Budgeted Revenue</th>
+            <th>Billed to Date</th>
+            <th>Actual Cost</th>
+            <th>Gross Margin</th>
+            <th>Billing Progress</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────
+const projects = [
+  { name:"Expo Pavilion Launch",    client:"Dubai Tourism",       budget:680, billed:680, cost:392, progress:100, status:"Closed"   },
+  { name:"Q1 Brand Campaign",       client:"Etisalat by e&",      budget:520, billed:390, cost:448, progress:75,  status:"Overrun"  },
+  { name:"Annual Gala — Abu Dhabi", client:"ADNOC Group",         budget:890, billed:712, cost:558, progress:80,  status:"Active"   },
+  { name:"Retail Activation Tour",  client:"Chalhoub Group",      budget:340, billed:340, cost:198, progress:100, status:"Billing"  },
+  { name:"Digital Summit 2025",     client:"INDEX Holding",       budget:460, billed:230, cost:246, progress:50,  status:"Active"   },
+  { name:"Product Launch — KSA",    client:"Unilever MEA",        budget:290, billed:290, cost:162, progress:100, status:"Billing"  },
+  { name:"Esports Arena Event",     client:"Du Telecom",          budget:380, billed:190, cost:228, progress:50,  status:"Overrun"  },
+  { name:"CSR Campaign",            client:"Emirates NBD",        budget:210, billed:210, cost:118, progress:100, status:"Closed"   },
+  { name:"Fashion Week Support",    client:"Majid Al Futtaim",    budget:560, billed:168, cost:218, progress:30,  status:"Active"   },
+  { name:"Ramadan Activation",      client:"Al-Futtaim Retail",   budget:310, billed:310, cost:179, progress:100, status:"Billing"  },
+];
+
+const kpiData = {
+  wtd: { rev:"AED 318K",  gm:"36.2%", ap:"14", co:"AED 42K",  wip:"AED 620K", revD:"▲ 8%",  gmD:"▲ 1.2pp", apD:"— 0", coD:"▼ −6K",  wipD:"▲ 12K"  },
+  mtd: { rev:"AED 1.4M",  gm:"37.1%", ap:"14", co:"AED 89K",  wip:"AED 620K", revD:"▲ 10%", gmD:"▲ 2.1pp", apD:"— 0", coD:"▼ −14K", wipD:"▲ 28K"  },
+  qtd: { rev:"AED 4.2M",  gm:"38.4%", ap:"14", co:"AED 186K", wip:"AED 620K", revD:"▲ 12%", gmD:"▲ 3.1pp", apD:"— 0", coD:"▼ −22K", wipD:"▲ 45K"  },
+  ytd: { rev:"AED 4.2M",  gm:"38.4%", ap:"14", co:"AED 186K", wip:"AED 620K", revD:"▲ 12%", gmD:"▲ 3.1pp", apD:"— 0", coD:"▼ −22K", wipD:"▲ 45K"  },
+};
+
+// ── Table render ─────────────────────────────────────────────────
+function renderTable(filter = 'all') {
+  const body = document.getElementById('tableBody');
+  const filtered = filter === 'all' ? projects : projects.filter(p => p.status === filter);
+  body.innerHTML = filtered.map(p => {
+    const margin = ((p.billed - p.cost) / p.billed * 100).toFixed(1);
+    const mClass = margin >= 35 ? 'm-good' : margin >= 20 ? 'm-ok' : 'm-bad';
+    const pColor = p.status === 'Overrun' ? '#DC2626' : p.progress === 100 ? '#0D9E6A' : '#1A56DB';
+    const sClass = { Active:'s-active', Billing:'s-billing', Closed:'s-closed', Overrun:'s-overrun' }[p.status];
+    return `<tr>
+      <td><div class="proj-name">${p.name}</div><div class="proj-client">${p.client}</div></td>
+      <td class="mono">AED ${p.budget}K</td>
+      <td class="mono">AED ${p.billed}K</td>
+      <td class="mono" style="color:${p.cost > p.budget * .85 ? 'var(--red)' : 'inherit'}">AED ${p.cost}K</td>
+      <td><span class="margin-pill ${mClass}">${margin}%</span></td>
+      <td>
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:${p.progress}%;background:${pColor}"></div></div>
+          <span class="progress-text">${p.progress}%</span>
+        </div>
+      </td>
+      <td><span class="status-badge ${sClass}">${p.status === 'Billing' ? 'Billing Ready' : p.status === 'Overrun' ? 'Over Budget' : p.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function filterTable() {
+  renderTable(document.getElementById('statusFilter').value);
+}
+
+// ── KPI tabs ─────────────────────────────────────────────────────
+function setTab(el, key) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const d = kpiData[key];
+  document.getElementById('kv-rev').textContent = d.rev;
+  document.getElementById('kv-gm').textContent  = d.gm;
+  document.getElementById('kv-ap').textContent  = d.ap;
+  document.getElementById('kv-co').textContent  = d.co;
+  document.getElementById('kv-wip').textContent = d.wip;
+  document.getElementById('kd-rev').textContent = d.revD;
+  document.getElementById('kd-gm').textContent  = d.gmD;
+  document.getElementById('kd-ap').textContent  = d.apD;
+  document.getElementById('kd-co').textContent  = d.coD;
+  document.getElementById('kd-wip').textContent = d.wipD;
+  const labels = ['Q1','Q2','Q3','Q4'];
+  barChart.data.datasets[0].data = key==='ytd'?[1.1,1.4,0.9,0.8]:[1.1,1.4,0.9,0.8].map(v=>+(v*(0.85+Math.random()*.3)).toFixed(2));
+  barChart.data.datasets[1].data = key==='ytd'?[0.68,0.82,0.56,0.51]:[0.68,0.82,0.56,0.51].map(v=>+(v*(0.85+Math.random()*.3)).toFixed(2));
+  barChart.update('active');
+}
+
+function animateRefresh(btn) { btn.style.transform='rotate(360deg)'; btn.style.transition='transform .5s'; setTimeout(()=>{btn.style.transform='';btn.style.transition='';},600); }
+
+// ── Charts ───────────────────────────────────────────────────────
+const barCtx = document.getElementById('barChart').getContext('2d');
+const barChart = new Chart(barCtx, {
+  type: 'bar',
+  data: {
+    labels: ['Expo Pavilion','Etisalat','ADNOC Gala','Chalhoub','INDEX Summit'],
+    datasets: [
+      { label:'Revenue', data:[680,520,890,340,460], backgroundColor:'rgba(26,86,219,0.8)', borderRadius:4, borderSkipped:false },
+      { label:'Cost',    data:[392,448,558,198,246], backgroundColor:'rgba(217,119,6,0.75)', borderRadius:4, borderSkipped:false },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend:{ display:false }, tooltip:{ callbacks:{ label: ctx => ` AED ${ctx.raw}K` } } },
+    scales: {
+      x: { grid:{ display:false }, ticks:{ font:{ size:10, family:'DM Sans' }, maxRotation:15 } },
+      y: { grid:{ color:'#F1F5F9' }, ticks:{ callback: v=>'AED '+v+'K', font:{ size:10, family:'DM Mono' } } }
+    }
+  }
+});
+
+const donutCtx = document.getElementById('donutChart').getContext('2d');
+new Chart(donutCtx, {
+  type: 'doughnut',
+  data: {
+    labels: ['Production','Freelancers','Media Buy','Venue & Ops','Other'],
+    datasets: [{ data:[42,24,18,10,6], backgroundColor:['#1A56DB','#0D9E6A','#D97706','#7C3AED','#94A3B8'], borderWidth:2, borderColor:'#fff', hoverOffset:6 }]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false, cutout:'68%',
+    plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label: ctx=>' '+ctx.label+': '+ctx.raw+'%' } } }
+  }
+});
+
+// ── Init ──────────────────────────────────────────────────────────
+renderTable();
+</script>
+</body>
+</html>
